@@ -1,0 +1,9 @@
+dist/
+
+.env
+.env.local
+
+.vscode/*
+!.vscode/settings.json
+
+.DS_Store
