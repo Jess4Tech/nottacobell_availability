@@ -1,0 +1,39 @@
+package views
+
+import (
+    "fmt"
+    
+    "jessnuko.dev/nottacobell/availability/internal/repository"
+)
+
+templ StoreMenu(storeName string, items []repository.GetActiveStoreItemsRow) {
+	<html>
+		<head>
+			<title>{ storeName } Menu</title>
+			<script src="/assets/js/htmx.min.js"></script>
+			<link href="/assets/css/app.css" rel="stylesheet"/>
+		</head>
+		<body class="bg-gray-100 p-8">
+			<h1 class="text-3xl font-bold mb-6">{ storeName } Menu</h1>
+			
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+				for _, item := range items {
+					<div class="bg-white p-4 rounded shadow">
+						<h2 class="text-xl font-semibold">{ item.Name }</h2>
+						// We divide by 100 assuming you used the integer/cents pattern for prices
+						<p class="text-gray-600">${ fmt.Sprintf("%.2f", float64(item.Price.Int32)/100) }</p>
+						
+						<button 
+							hx-get={ string(templ.URL(fmt.Sprintf("/items/%d/options", item.ID))) }
+							hx-target="#modal"
+							class="mt-4 bg-blue-500 text-white px-4 py-2 rounded">
+							Customize
+						</button>
+					</div>
+				}
+			</div>
+
+			<div id="modal"></div>
+		</body>
+	</html>
+}
