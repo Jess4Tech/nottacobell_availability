@@ -10,6 +10,55 @@ import (
 	"database/sql"
 )
 
+const checkMissingItemIngredients = `-- name: CheckMissingItemIngredients :many
+SELECT s.ingredient_id,
+    i.name
+FROM item_steps s
+    JOIN ingredients i ON s.ingredient_id = i.id
+    LEFT JOIN store_ingredients si ON i.id = si.ingredient_id
+    AND si.store_id = $2
+WHERE s.item_id = $1
+    AND s.ingredient_id IS NOT NULL
+    AND (
+        si.active IS FALSE
+        OR si.active IS NULL
+        OR i.active IS FALSE
+    )
+`
+
+type CheckMissingItemIngredientsParams struct {
+	ItemID  int32 `json:"item_id"`
+	StoreID int32 `json:"store_id"`
+}
+
+type CheckMissingItemIngredientsRow struct {
+	IngredientID sql.NullInt32 `json:"ingredient_id"`
+	Name         string        `json:"name"`
+}
+
+func (q *Queries) CheckMissingItemIngredients(ctx context.Context, arg CheckMissingItemIngredientsParams) ([]CheckMissingItemIngredientsRow, error) {
+	rows, err := q.db.QueryContext(ctx, checkMissingItemIngredients, arg.ItemID, arg.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CheckMissingItemIngredientsRow
+	for rows.Next() {
+		var i CheckMissingItemIngredientsRow
+		if err := rows.Scan(&i.IngredientID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getActiveStoreItems = `-- name: GetActiveStoreItems :many
 SELECT i.id,
     i.name,
@@ -84,6 +133,82 @@ func (q *Queries) GetAvailableIngredientSubstitutions(ctx context.Context, arg G
 	for rows.Next() {
 		var i GetAvailableIngredientSubstitutionsRow
 		if err := rows.Scan(&i.IngredientID, &i.IngredientName, &i.PriceDelta); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getComboItemSubstitutions = `-- name: GetComboItemSubstitutions :many
+SELECT sub.item_id AS substitute_item_id,
+    i.name AS substitute_item_name,
+    sub.price_delta
+FROM combo_item_substitutions sub
+    JOIN items i ON sub.item_id = i.id
+WHERE sub.combo_id = $1
+`
+
+type GetComboItemSubstitutionsRow struct {
+	SubstituteItemID   int32  `json:"substitute_item_id"`
+	SubstituteItemName string `json:"substitute_item_name"`
+	PriceDelta         int32  `json:"price_delta"`
+}
+
+func (q *Queries) GetComboItemSubstitutions(ctx context.Context, comboID int32) ([]GetComboItemSubstitutionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getComboItemSubstitutions, comboID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetComboItemSubstitutionsRow
+	for rows.Next() {
+		var i GetComboItemSubstitutionsRow
+		if err := rows.Scan(&i.SubstituteItemID, &i.SubstituteItemName, &i.PriceDelta); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getComboItems = `-- name: GetComboItems :many
+SELECT ci.item_id,
+    i.name,
+    ci.quantity
+FROM combo_items ci
+    JOIN items i ON ci.item_id = i.id
+WHERE ci.combo_id = $1
+`
+
+type GetComboItemsRow struct {
+	ItemID   int32  `json:"item_id"`
+	Name     string `json:"name"`
+	Quantity int32  `json:"quantity"`
+}
+
+func (q *Queries) GetComboItems(ctx context.Context, comboID int32) ([]GetComboItemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getComboItems, comboID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetComboItemsRow
+	for rows.Next() {
+		var i GetComboItemsRow
+		if err := rows.Scan(&i.ItemID, &i.Name, &i.Quantity); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

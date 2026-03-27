@@ -2,7 +2,7 @@ package views
 
 import (
     "fmt"
-    
+
     "jessnuko.dev/nottacobell/availability/internal/repository"
 )
 
@@ -20,7 +20,6 @@ templ StoreMenu(storeName string, items []repository.GetActiveStoreItemsRow) {
 				for _, item := range items {
 					<div class="bg-white p-4 rounded shadow">
 						<h2 class="text-xl font-semibold">{ item.Name }</h2>
-						// We divide by 100 assuming you used the integer/cents pattern for prices
 						<p class="text-gray-600">${ fmt.Sprintf("%.2f", float64(item.Price.Int32)/100) }</p>
 						
 						<button 

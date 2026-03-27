@@ -7,15 +7,25 @@ import (
 	"jessnuko.dev/nottacobell/availability/internal/database"
 	"jessnuko.dev/nottacobell/availability/internal/repository"
 	"jessnuko.dev/nottacobell/availability/internal/web"
-	"jessnuko.dev/nottacobell/availability/internal/web/handlers"
+	"jessnuko.dev/nottacobell/availability/internal/web/handlers/admin"
 )
+
+func AsRoutes(f any) any {
+	return fx.Annotate(
+		f,
+		fx.ResultTags(`group:"routes,flatten"`),
+	)
+}
 
 func main() {
 	fx.New(
-		fx.Provide(zap.NewProduction),
+		fx.Provide(
+			zap.NewProduction,
+			AsRoutes(admin.NewIngredientHandlers),
+			AsRoutes(admin.NewTagHandlers),
+		),
 		database.Module,
 		repository.Module,
-		handlers.Module,
 		web.Module,
 		fx.WithLogger(func(logger *zap.Logger) fxevent.Logger {
 			return &fxevent.ZapLogger{Logger: logger}
