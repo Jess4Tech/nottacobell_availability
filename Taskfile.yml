@@ -3,10 +3,66 @@
 version: '3'
 
 vars:
-  GREETING: Hello, world!
+  DB_DSN: "postgres://postgres:password@localhost:5432/availability?sslmode=disable"
+  DB_CONTAINER: "nottacobell-availability-postgres"
 
 tasks:
-  default:
-    desc: Run the server
+  db-start:
+    desc: Start the PostgreSQL database using Podman
+    status:
+      - podman ps --format '{{.Names}}' | grep -q "^{{.DB_CONTAINER}}$"
     cmds:
-      - go run ./cmd/server
+      - >
+        podman start {{.DB_CONTAINER}} || 
+        podman run --name {{.DB_CONTAINER}} 
+        -e POSTGRES_USER=postgres 
+        -e POSTGRES_PASSWORD=password 
+        -e POSTGRES_DB=availability 
+        -p 5432:5432 
+        -d postgres:16-alpine
+
+  db-stop:
+    desc: Stop the PostgreSQL container
+    cmds:
+      - podman stop {{.DB_CONTAINER}}
+
+  db-rm:
+    desc: Stop and fully remove the PostgreSQL container (Wipes data!)
+    cmds:
+      - podman rm -f {{.DB_CONTAINER}}
+
+  db-gen:
+    desc: Generate type-safe Go code from SQL queries using sqlc
+    cmds:
+      - cd db && sqlc generate
+
+  vendor-htmx:
+    desc: Copy HTMX from node_modules to our static assets directory
+    cmds:
+      - cp frontend/node_modules/htmx.org/dist/htmx.min.js assets/js/htmx.min.js
+
+  build-css:
+    desc: Compile Tailwind CSS
+    cmds:
+      - cd frontend && bunx tailwindcss -i ./input.css -o ../assets/css/app.css
+
+  watch-css:
+    desc: Watch and compile Tailwind CSS
+    cmds:
+      - cd frontend && bunx tailwindcss -i ./input.css -o ../assets/css/app.css --watch
+
+  watch-templ:
+    desc: Watch and generate templ components
+    cmds:
+      - templ generate --watch
+
+  dev-server:
+    desc: Run the Go server
+    deps: [db-start, build-css]
+    cmds:
+      - air
+    env:
+      DB_DSN: "{{.DB_DSN}}"
+    
+  dev:
+    deps: [watch-css, watch-templ, dev-server]

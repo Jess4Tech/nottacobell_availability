@@ -1,4 +1,8 @@
 dist/
+tmp/
+
+assets/*
+!assets/embed.go
 
 .env
 .env.local

@@ -1,8 +1,18 @@
 {
-    "go.lintTool": "golangci-lint-v2",
-    "go.lintFlags": [
-        "--fast"
-    ],
-    "go.formatTool": "gofumpt",
-    "cSpell.diagnosticLevel": "Hint"
+  "go.lintTool": "golangci-lint-v2",
+  "go.lintFlags": ["--fast"],
+  "go.formatTool": "gofumpt",
+  "cSpell.diagnosticLevel": "Hint",
+  "sqltools.connections": [
+    {
+      "ssh": "Disabled",
+      "previewLimit": 50,
+      "server": "localhost",
+      "port": 5432,
+      "driver": "PostgreSQL",
+      "name": "local",
+      "database": "availability",
+      "username": "postgres"
+    }
+  ]
 }
