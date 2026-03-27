@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS store_containers;
+DROP TABLE IF EXISTS store_ingredients;
+DROP TABLE IF EXISTS store_items;
+DROP TABLE IF EXISTS stores;
+DROP TABLE IF EXISTS combo_item_substitutions;
+DROP TABLE IF EXISTS combo_items;
+DROP TABLE IF EXISTS combos;
+DROP TABLE IF EXISTS item_ingredient_substitutions;
+DROP TABLE IF EXISTS item_steps;
+DROP TABLE IF EXISTS items;
+DROP TABLE IF EXISTS ingredient_tags;
+DROP TABLE IF EXISTS tags;
+DROP TABLE IF EXISTS utensils;
+DROP TABLE IF EXISTS containers;
+DROP TABLE IF EXISTS ingredients;
