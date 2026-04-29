@@ -20,9 +20,21 @@ func AsRoutes(f any) any {
 func main() {
 	fx.New(
 		fx.Provide(
-			zap.NewProduction,
+			func() *zap.Logger {
+				cfg := zap.NewProductionConfig()
+				cfg.Level = zap.NewAtomicLevelAt(zap.DebugLevel)
+				logger, err := cfg.Build()
+				if err != nil {
+					panic(err)
+				}
+				return logger
+			},
 			AsRoutes(admin.NewIngredientHandlers),
 			AsRoutes(admin.NewTagHandlers),
+			AsRoutes(admin.NewItemHandlers),
+			AsRoutes(admin.NewStoreHandlers),
+			AsRoutes(admin.NewUtensilHandlers),
+			AsRoutes(admin.NewComboHandlers),
 		),
 		database.Module,
 		repository.Module,

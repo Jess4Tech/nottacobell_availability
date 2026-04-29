@@ -20,7 +20,7 @@ templ StoreMenu(storeName string, items []repository.GetActiveStoreItemsRow) {
 				for _, item := range items {
 					<div class="bg-white p-4 rounded shadow">
 						<h2 class="text-xl font-semibold">{ item.Name }</h2>
-						<p class="text-gray-600">${ fmt.Sprintf("%.2f", float64(item.Price.Int32)/100) }</p>
+						<p class="text-gray-600">${ fmt.Sprintf("%.2f", float64(item.Price.Int64)/100) }</p>
 						
 						<button 
 							hx-get={ string(templ.URL(fmt.Sprintf("/items/%d/options", item.ID))) }

@@ -3,7 +3,7 @@
 version: '3'
 
 vars:
-  DB_DSN: "postgres://postgres:password@localhost:5432/availability?sslmode=disable"
+  DB_DSN: "postgres://postgres:password@127.0.0.1:5432/availability?sslmode=disable"
   DB_CONTAINER: "nottacobell-availability-postgres"
 
 tasks:

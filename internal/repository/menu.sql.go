@@ -73,7 +73,7 @@ WHERE si.store_id = $1
 type GetActiveStoreItemsRow struct {
 	ID    int32         `json:"id"`
 	Name  string        `json:"name"`
-	Price sql.NullInt32 `json:"price"`
+	Price sql.NullInt64 `json:"price"`
 }
 
 func (q *Queries) GetActiveStoreItems(ctx context.Context, storeID int32) ([]GetActiveStoreItemsRow, error) {

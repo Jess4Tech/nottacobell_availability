@@ -1,0 +1,158 @@
+package admin
+
+import (
+	"database/sql"
+	"fmt"
+	"jessnuko.dev/nottacobell/availability/internal/repository"
+)
+
+templ ItemPage(items []repository.Item) {
+	<div class="max-w-4xl mx-auto">
+		<h1 class="text-3xl font-bold mb-8">Manage Items</h1>
+
+		<form
+			hx-post="/admin/items"
+			hx-target="#item-list"
+			hx-swap="afterbegin"
+			class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6"
+		>
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+				<div class="md:col-span-2">
+					<label class="block text-sm font-medium text-gray-700 mb-1">Item Name</label>
+					<input type="text" name="name" placeholder="Magic Taco" class="w-full px-4 py-2 border border-gray-300 rounded-md" required/>
+				</div>
+				<div>
+					<label class="block text-sm font-medium text-gray-700 mb-1">Price (cents)</label>
+					<input type="number" name="price" placeholder="e.g., 999" min="0" step="1" class="w-full px-4 py-2 border border-gray-300 rounded-md"/>
+				</div>
+			</div>
+			<div class="flex items-center justify-between">
+				<label class="flex items-center space-x-2">
+					<input type="checkbox" name="active" value="true" checked class="rounded text-blue-600 w-5 h-5"/>
+					<span class="text-sm text-gray-700">Active</span>
+				</label>
+				<button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 font-medium">
+					Add Item
+				</button>
+			</div>
+		</form>
+
+		<div class="bg-white rounded-lg shadow-sm border border-gray-200 divide-y divide-gray-200" id="item-list">
+			if len(items) == 0 {
+				<div class="p-8 text-center text-gray-500">No items yet. Add one above.</div>
+			}
+			for _, item := range items {
+				@ItemRow(item)
+			}
+		</div>
+	</div>
+}
+
+templ ItemRow(item repository.Item) {
+	<div class="p-4" id={ fmt.Sprintf("item-%d", item.ID) }>
+		<div class="flex items-center justify-between">
+			<div class="flex items-center gap-3">
+				<div>
+					<div class="flex items-center gap-2 mb-1">
+						<h3 class="font-medium text-base">{ item.Name }</h3>
+						if item.Active {
+							<span class="px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded-full">Active</span>
+						} else {
+							<span class="px-2 py-0.5 bg-gray-100 text-gray-800 text-xs rounded-full">Inactive</span>
+						}
+					</div>
+					<div class="text-sm text-gray-500">
+						if item.Price.Valid {
+							{ fmt.Sprintf("$%.2f", float64(item.Price.Int64)/100) }
+						} else {
+							No price set
+						}
+					</div>
+				</div>
+			</div>
+			<div class="flex gap-2 shrink-0">
+				<button
+					hx-get={ string(templ.URL(fmt.Sprintf("/admin/items/%d/steps", item.ID))) }
+					hx-target={ fmt.Sprintf("#item-%d-steps-panel", item.ID) }
+					hx-swap="innerHTML"
+					class="text-slate-600 hover:bg-slate-100 px-3 py-1 rounded text-sm font-medium"
+				>
+					Recipe
+				</button>
+				<button
+					hx-get={ string(templ.URL(fmt.Sprintf("/admin/items/%d/edit", item.ID))) }
+					hx-target={ fmt.Sprintf("#item-%d", item.ID) }
+					hx-swap="outerHTML"
+					class="text-blue-600 hover:bg-blue-50 px-3 py-1 rounded text-sm font-medium"
+				>
+					Edit
+				</button>
+				<button
+					hx-delete={ string(templ.URL(fmt.Sprintf("/admin/items/%d", item.ID))) }
+					hx-target={ fmt.Sprintf("#item-%d", item.ID) }
+					hx-swap="outerHTML"
+					hx-confirm="Delete this item? This cannot be undone."
+					class="text-red-600 hover:bg-red-50 px-3 py-1 rounded text-sm font-medium"
+				>
+					Delete
+				</button>
+			</div>
+		</div>
+		<div id={ fmt.Sprintf("item-%d-steps-panel", item.ID) }></div>
+	</div>
+}
+
+templ ItemEditRow(item repository.Item) {
+	<form
+		hx-put={ string(templ.URL(fmt.Sprintf("/admin/items/%d", item.ID))) }
+		hx-target={ fmt.Sprintf("#item-%d", item.ID) }
+		hx-swap="outerHTML"
+		class="p-4 bg-blue-50 border-y border-blue-200"
+		id={ fmt.Sprintf("item-%d", item.ID) }
+	>
+		<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+			<div class="md:col-span-2">
+				<label class="block text-sm font-medium text-gray-700 mb-1">Item Name</label>
+				<input type="text" name="name" value={ item.Name } class="w-full px-3 py-1 border border-gray-300 rounded" required/>
+			</div>
+			<div>
+				<label class="block text-sm font-medium text-gray-700 mb-1">Price (cents)</label>
+				<input
+					type="number"
+					name="price"
+					value={ nullInt64ToStr(item.Price) }
+					min="0"
+					step="1"
+					class="w-full px-3 py-1 border border-gray-300 rounded"
+				/>
+			</div>
+		</div>
+		<div class="flex items-center justify-between">
+			<label class="flex items-center space-x-2">
+				<input type="checkbox" name="active" value="true" checked?={ item.Active } class="rounded text-blue-600 w-5 h-5"/>
+				<span class="text-sm text-gray-700">Active</span>
+			</label>
+			<div class="flex gap-2">
+				<button
+					type="button"
+					hx-get={ string(templ.URL(fmt.Sprintf("/admin/items/%d", item.ID))) }
+					hx-target={ fmt.Sprintf("#item-%d", item.ID) }
+					hx-swap="outerHTML"
+					class="text-gray-600 hover:bg-gray-200 px-4 py-2 rounded text-sm font-medium"
+				>
+					Cancel
+				</button>
+				<button type="submit" class="bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded text-sm font-medium">
+					Save Changes
+				</button>
+			</div>
+		</div>
+	</form>
+}
+
+func nullInt64ToStr(v sql.NullInt64) string {
+	if v.Valid {
+		return fmt.Sprint(v.Int64)
+	}
+	return ""
+}

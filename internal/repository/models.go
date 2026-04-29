@@ -11,7 +11,7 @@ import (
 type Combo struct {
 	ID    int32  `json:"id"`
 	Name  string `json:"name"`
-	Price int32  `json:"price"`
+	Price int64  `json:"price"`
 }
 
 type ComboItem struct {
@@ -47,7 +47,7 @@ type Item struct {
 	ID     int32         `json:"id"`
 	Name   string        `json:"name"`
 	Active bool          `json:"active"`
-	Price  sql.NullInt32 `json:"price"`
+	Price  sql.NullInt64 `json:"price"`
 }
 
 type ItemIngredientSubstitution struct {
