@@ -27,6 +27,30 @@ func (q *Queries) AddComboItem(ctx context.Context, arg AddComboItemParams) erro
 	return err
 }
 
+const addComboSubstitution = `-- name: AddComboSubstitution :exec
+INSERT INTO combo_item_substitutions (combo_id, original_item_id, substitute_item_id, price_delta)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (combo_id, original_item_id, substitute_item_id)
+DO UPDATE SET price_delta = EXCLUDED.price_delta
+`
+
+type AddComboSubstitutionParams struct {
+	ComboID          int32 `json:"combo_id"`
+	OriginalItemID   int32 `json:"original_item_id"`
+	SubstituteItemID int32 `json:"substitute_item_id"`
+	PriceDelta       int32 `json:"price_delta"`
+}
+
+func (q *Queries) AddComboSubstitution(ctx context.Context, arg AddComboSubstitutionParams) error {
+	_, err := q.db.ExecContext(ctx, addComboSubstitution,
+		arg.ComboID,
+		arg.OriginalItemID,
+		arg.SubstituteItemID,
+		arg.PriceDelta,
+	)
+	return err
+}
+
 const createCombo = `-- name: CreateCombo :one
 INSERT INTO combos (name, price)
 VALUES ($1, $2)
@@ -70,6 +94,24 @@ type DeleteComboItemParams struct {
 
 func (q *Queries) DeleteComboItem(ctx context.Context, arg DeleteComboItemParams) error {
 	_, err := q.db.ExecContext(ctx, deleteComboItem, arg.ComboID, arg.ItemID)
+	return err
+}
+
+const deleteComboSubstitution = `-- name: DeleteComboSubstitution :exec
+DELETE FROM combo_item_substitutions
+WHERE combo_id = $1
+    AND original_item_id = $2
+    AND substitute_item_id = $3
+`
+
+type DeleteComboSubstitutionParams struct {
+	ComboID          int32 `json:"combo_id"`
+	OriginalItemID   int32 `json:"original_item_id"`
+	SubstituteItemID int32 `json:"substitute_item_id"`
+}
+
+func (q *Queries) DeleteComboSubstitution(ctx context.Context, arg DeleteComboSubstitutionParams) error {
+	_, err := q.db.ExecContext(ctx, deleteComboSubstitution, arg.ComboID, arg.OriginalItemID, arg.SubstituteItemID)
 	return err
 }
 
@@ -121,6 +163,57 @@ func (q *Queries) GetComboItemsAdmin(ctx context.Context, comboID int32) ([]GetC
 			&i.ItemID,
 			&i.ItemName,
 			&i.ItemPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getComboSubstitutions = `-- name: GetComboSubstitutions :many
+SELECT
+    sub.original_item_id,
+    orig.name AS original_item_name,
+    sub.substitute_item_id,
+    subst.name AS substitute_item_name,
+    sub.price_delta
+FROM combo_item_substitutions sub
+    JOIN items orig ON sub.original_item_id = orig.id
+    JOIN items subst ON sub.substitute_item_id = subst.id
+WHERE sub.combo_id = $1
+ORDER BY orig.name, subst.name
+`
+
+type GetComboSubstitutionsRow struct {
+	OriginalItemID     int32  `json:"original_item_id"`
+	OriginalItemName   string `json:"original_item_name"`
+	SubstituteItemID   int32  `json:"substitute_item_id"`
+	SubstituteItemName string `json:"substitute_item_name"`
+	PriceDelta         int32  `json:"price_delta"`
+}
+
+func (q *Queries) GetComboSubstitutions(ctx context.Context, comboID int32) ([]GetComboSubstitutionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getComboSubstitutions, comboID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetComboSubstitutionsRow
+	for rows.Next() {
+		var i GetComboSubstitutionsRow
+		if err := rows.Scan(
+			&i.OriginalItemID,
+			&i.OriginalItemName,
+			&i.SubstituteItemID,
+			&i.SubstituteItemName,
+			&i.PriceDelta,
 		); err != nil {
 			return nil, err
 		}

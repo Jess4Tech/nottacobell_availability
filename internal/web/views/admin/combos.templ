@@ -58,6 +58,14 @@ templ ComboRow(c repository.Combo) {
 					Items
 				</button>
 				<button
+					hx-get={ string(templ.URL(fmt.Sprintf("/admin/combos/%d/substitutions", c.ID))) }
+					hx-target={ fmt.Sprintf("#combo-%d-subs-panel", c.ID) }
+					hx-swap="innerHTML"
+					class="text-purple-600 hover:bg-purple-50 px-3 py-1 rounded text-sm font-medium"
+				>
+					Sub
+				</button>
+				<button
 					hx-get={ string(templ.URL(fmt.Sprintf("/admin/combos/%d/edit", c.ID))) }
 					hx-target={ fmt.Sprintf("#combo-%d", c.ID) }
 					hx-swap="outerHTML"
@@ -77,6 +85,7 @@ templ ComboRow(c repository.Combo) {
 			</div>
 		</div>
 		<div id={ fmt.Sprintf("combo-%d-items-panel", c.ID) }></div>
+		<div id={ fmt.Sprintf("combo-%d-subs-panel", c.ID) }></div>
 	</div>
 }
 

@@ -8,11 +8,9 @@ me sad. (Why, oh why, do we need 3 different versions of the same CSS rule? Or t
 
 # Roadmap
 - [x] Combos
-    - [ ] Substitutions
+    - [x] Substitutions
 - [x] Items
-    - [ ] Substitutions
-    - [ ] Add-ons
-    - [ ] None, Easy, Extra
+    - [x] Substitutions
 - [x] Ingredients
 - [x] Utensils
 - [x] Tags

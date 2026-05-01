@@ -45,11 +45,14 @@ FROM combo_items ci
     JOIN items i ON ci.item_id = i.id
 WHERE ci.combo_id = $1;
 -- name: GetComboItemSubstitutions :many
-SELECT sub.item_id AS substitute_item_id,
-    i.name AS substitute_item_name,
+SELECT sub.original_item_id,
+    orig.name AS original_item_name,
+    sub.substitute_item_id,
+    subst.name AS substitute_item_name,
     sub.price_delta
 FROM combo_item_substitutions sub
-    JOIN items i ON sub.item_id = i.id
+    JOIN items orig ON sub.original_item_id = orig.id
+    JOIN items subst ON sub.substitute_item_id = subst.id
 WHERE sub.combo_id = $1;
 -- name: CheckMissingItemIngredients :many
 SELECT s.ingredient_id,

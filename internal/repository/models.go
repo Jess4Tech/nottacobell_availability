@@ -21,9 +21,10 @@ type ComboItem struct {
 }
 
 type ComboItemSubstitution struct {
-	ComboID    int32 `json:"combo_id"`
-	ItemID     int32 `json:"item_id"`
-	PriceDelta int32 `json:"price_delta"`
+	ComboID          int32 `json:"combo_id"`
+	OriginalItemID   int32 `json:"original_item_id"`
+	SubstituteItemID int32 `json:"substitute_item_id"`
+	PriceDelta       int32 `json:"price_delta"`
 }
 
 type Container struct {

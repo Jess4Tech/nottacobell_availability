@@ -1,0 +1,78 @@
+package admin
+
+import (
+	"fmt"
+	"jessnuko.dev/nottacobell/availability/internal/repository"
+)
+
+templ ComboSubstitutions(comboID int32, subs []repository.GetComboSubstitutionsRow, allItems []repository.Item) {
+	<div class="border border-gray-200 rounded-lg overflow-hidden mt-3">
+		<div class="bg-gray-50 px-3 py-2">
+			<span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Item Substitutions</span>
+		</div>
+
+		<div class="divide-y divide-gray-100" id={ fmt.Sprintf("combo-%d-subs", comboID) }>
+			if len(subs) == 0 {
+				<div class="px-3 py-3 text-sm text-gray-400 italic">No substitutions available</div>
+			}
+			for _, sub := range subs {
+				@ComboSubstitutionRow(comboID, sub)
+			}
+		</div>
+
+		<form
+			hx-post={ string(templ.URL(fmt.Sprintf("/admin/combos/%d/substitutions", comboID))) }
+			hx-target={ fmt.Sprintf("#combo-%d-subs", comboID) }
+			hx-swap="beforeend"
+			hx-on::after-request="this.reset()"
+			class="grid grid-cols-[1fr_1fr_6rem_auto] gap-2 items-center px-3 py-2 bg-gray-50 border-t border-gray-200"
+		>
+			<select name="original_item_id" class="px-2 py-1 border border-gray-300 rounded text-sm" required>
+				<option value="">— original —</option>
+				for _, it := range allItems {
+					<option value={ fmt.Sprint(it.ID) }>{ it.Name }</option>
+				}
+			</select>
+			<select name="substitute_item_id" class="px-2 py-1 border border-gray-300 rounded text-sm" required>
+				<option value="">— substitute —</option>
+				for _, it := range allItems {
+					<option value={ fmt.Sprint(it.ID) }>{ it.Name }</option>
+				}
+			</select>
+			<input
+				type="number"
+				name="price_delta"
+				placeholder="± cents"
+				step="1"
+				class="px-2 py-1 border border-gray-300 rounded text-sm"
+				required
+			/>
+			<button type="submit" class="bg-purple-600 text-white px-3 py-1 rounded text-sm hover:bg-purple-700 font-medium whitespace-nowrap">Add</button>
+		</form>
+	</div>
+}
+
+templ ComboSubstitutionRow(comboID int32, sub repository.GetComboSubstitutionsRow) {
+	<div
+		class="flex items-center justify-between px-3 py-2"
+		id={ fmt.Sprintf("combo-%d-sub-%d-%d", comboID, sub.OriginalItemID, sub.SubstituteItemID) }
+	>
+		<div class="flex items-center gap-2 text-sm">
+			<span class="font-medium text-gray-800">{ sub.OriginalItemName }</span>
+			<span class="text-gray-400">→</span>
+			<span class="font-medium text-purple-700">{ sub.SubstituteItemName }</span>
+			<span class={ "text-xs px-2 py-0.5 rounded", templ.KV("bg-green-100 text-green-700", sub.PriceDelta < 0), templ.KV("bg-red-100 text-red-700", sub.PriceDelta > 0), templ.KV("bg-gray-100 text-gray-500", sub.PriceDelta == 0) }>
+				{ formatPriceDelta(sub.PriceDelta) }
+			</span>
+		</div>
+		<button
+			hx-delete={ string(templ.URL(fmt.Sprintf("/admin/combos/%d/substitutions/%d/%d", comboID, sub.OriginalItemID, sub.SubstituteItemID))) }
+			hx-target={ fmt.Sprintf("#combo-%d-sub-%d-%d", comboID, sub.OriginalItemID, sub.SubstituteItemID) }
+			hx-swap="outerHTML"
+			hx-confirm="Remove this substitution?"
+			class="text-red-500 hover:bg-red-50 px-2 py-0.5 rounded text-xs font-medium"
+		>
+			Remove
+		</button>
+	</div>
+}

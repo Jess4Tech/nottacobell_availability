@@ -74,9 +74,10 @@ CREATE TABLE IF NOT EXISTS combo_items(
 -- Items that an item in a combo can be substituted with
 CREATE TABLE IF NOT EXISTS combo_item_substitutions(
     combo_id INT NOT NULL REFERENCES combos(id),
-    item_id INT NOT NULL REFERENCES items(id),
+    original_item_id INT NOT NULL REFERENCES items(id),
+    substitute_item_id INT NOT NULL REFERENCES items(id),
     price_delta INT NOT NULL,
-    PRIMARY KEY (combo_id, item_id)
+    PRIMARY KEY (combo_id, original_item_id, substitute_item_id)
 );
 -- Stores
 CREATE TABLE IF NOT EXISTS stores(

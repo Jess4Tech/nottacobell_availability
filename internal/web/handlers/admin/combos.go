@@ -248,6 +248,138 @@ func NewComboHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logge
 		w.WriteHeader(http.StatusOK)
 	}
 
+	getComboSubstitutions := func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
+
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		subs, err := qtx.GetComboSubstitutions(r.Context(), int32(id))
+		if err != nil {
+			logger.Error("Failed to get combo substitutions", zap.Error(err))
+			http.Error(w, "Failed to get substitutions", http.StatusInternalServerError)
+			return
+		}
+
+		allItems, err := qtx.GetItems(r.Context())
+		if err != nil {
+			logger.Error("Failed to get items", zap.Error(err))
+			http.Error(w, "Failed to get items", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
+		admin.ComboSubstitutions(int32(id), subs, allItems).Render(r.Context(), w)
+	}
+
+	addComboSubstitution := func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
+		r.ParseForm()
+		origID, err := strconv.Atoi(r.FormValue("original_item_id"))
+		if err != nil {
+			http.Error(w, "Invalid original item", http.StatusBadRequest)
+			return
+		}
+		subID, err := strconv.Atoi(r.FormValue("substitute_item_id"))
+		if err != nil {
+			http.Error(w, "Invalid substitute item", http.StatusBadRequest)
+			return
+		}
+		delta, err := strconv.Atoi(r.FormValue("price_delta"))
+		if err != nil {
+			http.Error(w, "Invalid price delta", http.StatusBadRequest)
+			return
+		}
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		if err := qtx.AddComboSubstitution(r.Context(), repository.AddComboSubstitutionParams{
+			ComboID:          int32(id),
+			OriginalItemID:   int32(origID),
+			SubstituteItemID: int32(subID),
+			PriceDelta:       int32(delta),
+		}); err != nil {
+			logger.Error("Failed to add combo substitution", zap.Error(err))
+			http.Error(w, "Failed to add substitution", http.StatusInternalServerError)
+			return
+		}
+
+		allSubs, err := qtx.GetComboSubstitutions(r.Context(), int32(id))
+		if err != nil {
+			http.Error(w, "Failed to get substitutions", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
+		for _, s := range allSubs {
+			if s.OriginalItemID == int32(origID) && s.SubstituteItemID == int32(subID) {
+				admin.ComboSubstitutionRow(int32(id), s).Render(r.Context(), w)
+				return
+			}
+		}
+	}
+
+	deleteComboSubstitution := func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
+		origID, err := strconv.Atoi(r.PathValue("orig_id"))
+		if err != nil {
+			http.Error(w, "Invalid original item ID", http.StatusBadRequest)
+			return
+		}
+		subID, err := strconv.Atoi(r.PathValue("sub_id"))
+		if err != nil {
+			http.Error(w, "Invalid substitute item ID", http.StatusBadRequest)
+			return
+		}
+		if err := queries.DeleteComboSubstitution(r.Context(), repository.DeleteComboSubstitutionParams{
+			ComboID:          int32(id),
+			OriginalItemID:   int32(origID),
+			SubstituteItemID: int32(subID),
+		}); err != nil {
+			logger.Error("Failed to delete combo substitution", zap.Error(err))
+			http.Error(w, "Failed to remove substitution", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}
+
 	return []web.Route{
 		web.NewRoute("GET /admin/combos", getPage),
 		web.NewRoute("POST /admin/combos", create),
@@ -255,6 +387,9 @@ func NewComboHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logge
 		web.NewRoute("GET /admin/combos/{id}/items", getComboItems),
 		web.NewRoute("POST /admin/combos/{id}/items", addComboItem),
 		web.NewRoute("DELETE /admin/combos/{id}/items/{item_id}", deleteComboItem),
+		web.NewRoute("GET /admin/combos/{id}/substitutions", getComboSubstitutions),
+		web.NewRoute("POST /admin/combos/{id}/substitutions", addComboSubstitution),
+		web.NewRoute("DELETE /admin/combos/{id}/substitutions/{orig_id}/{sub_id}", deleteComboSubstitution),
 		web.NewRoute("GET /admin/combos/{id}", getRow),
 		web.NewRoute("PUT /admin/combos/{id}", update),
 		web.NewRoute("DELETE /admin/combos/{id}", del),

@@ -52,7 +52,7 @@ func ItemSubstitutions(itemID int32, subs []repository.GetItemSubstitutionsRow, 
 			return templ_7745c5c3_Err
 		}
 		if len(subs) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"px-3 py-3 text-sm text-gray-400 italic\">No substitutions defined yet.</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"px-3 py-3 text-sm text-gray-400 italic\">No substitutions available</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

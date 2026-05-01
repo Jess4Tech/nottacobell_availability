@@ -193,7 +193,7 @@ func ItemRow(item repository.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" hx-swap=\"innerHTML\" class=\"text-purple-600 hover:bg-purple-50 px-3 py-1 rounded text-sm font-medium\">Subs</button> <button hx-get=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" hx-swap=\"innerHTML\" class=\"text-purple-600 hover:bg-purple-50 px-3 py-1 rounded text-sm font-medium\">Sub</button> <button hx-get=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

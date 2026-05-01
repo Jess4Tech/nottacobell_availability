@@ -158,15 +158,20 @@ func (q *Queries) GetAvailableIngredientSubstitutions(ctx context.Context, arg G
 }
 
 const getComboItemSubstitutions = `-- name: GetComboItemSubstitutions :many
-SELECT sub.item_id AS substitute_item_id,
-    i.name AS substitute_item_name,
+SELECT sub.original_item_id,
+    orig.name AS original_item_name,
+    sub.substitute_item_id,
+    subst.name AS substitute_item_name,
     sub.price_delta
 FROM combo_item_substitutions sub
-    JOIN items i ON sub.item_id = i.id
+    JOIN items orig ON sub.original_item_id = orig.id
+    JOIN items subst ON sub.substitute_item_id = subst.id
 WHERE sub.combo_id = $1
 `
 
 type GetComboItemSubstitutionsRow struct {
+	OriginalItemID     int32  `json:"original_item_id"`
+	OriginalItemName   string `json:"original_item_name"`
 	SubstituteItemID   int32  `json:"substitute_item_id"`
 	SubstituteItemName string `json:"substitute_item_name"`
 	PriceDelta         int32  `json:"price_delta"`
@@ -181,7 +186,13 @@ func (q *Queries) GetComboItemSubstitutions(ctx context.Context, comboID int32) 
 	var items []GetComboItemSubstitutionsRow
 	for rows.Next() {
 		var i GetComboItemSubstitutionsRow
-		if err := rows.Scan(&i.SubstituteItemID, &i.SubstituteItemName, &i.PriceDelta); err != nil {
+		if err := rows.Scan(
+			&i.OriginalItemID,
+			&i.OriginalItemName,
+			&i.SubstituteItemID,
+			&i.SubstituteItemName,
+			&i.PriceDelta,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
