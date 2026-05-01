@@ -8,6 +8,7 @@ import (
 	"jessnuko.dev/nottacobell/availability/internal/repository"
 	"jessnuko.dev/nottacobell/availability/internal/web"
 	"jessnuko.dev/nottacobell/availability/internal/web/handlers/admin"
+	"jessnuko.dev/nottacobell/availability/internal/web/handlers/menu"
 )
 
 func AsRoutes(f any) any {
@@ -35,6 +36,7 @@ func main() {
 			AsRoutes(admin.NewStoreHandlers),
 			AsRoutes(admin.NewUtensilHandlers),
 			AsRoutes(admin.NewComboHandlers),
+			AsRoutes(menu.NewMenuHandlers),
 		),
 		database.Module,
 		repository.Module,

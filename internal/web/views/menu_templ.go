@@ -134,7 +134,7 @@ func IndexPage(storeName string, items []MenuItemWithSubs, combos []MenuComboWit
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</section></main><footer class=\"border-t border-gray-800 mt-16\"><div class=\"max-w-6xl mx-auto px-6 py-6 text-sm text-gray-600\">Not Taco Bell™ — Definitely not affiliated with any real fast food chain</div></footer></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</section></main><footer class=\"border-t border-gray-800 mt-16\"><div class=\"max-w-6xl mx-auto px-6 py-6 text-sm text-gray-600\">Not Taco Bell</div></footer></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
