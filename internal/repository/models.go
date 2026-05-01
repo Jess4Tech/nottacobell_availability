@@ -51,9 +51,10 @@ type Item struct {
 }
 
 type ItemIngredientSubstitution struct {
-	ItemID       int32 `json:"item_id"`
-	IngredientID int32 `json:"ingredient_id"`
-	PriceDelta   int32 `json:"price_delta"`
+	ItemID                 int32 `json:"item_id"`
+	OriginalIngredientID   int32 `json:"original_ingredient_id"`
+	SubstituteIngredientID int32 `json:"substitute_ingredient_id"`
+	PriceDelta             int32 `json:"price_delta"`
 }
 
 type ItemStep struct {

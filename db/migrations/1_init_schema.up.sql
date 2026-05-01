@@ -53,9 +53,10 @@ CREATE TABLE IF NOT EXISTS item_steps(
 );
 CREATE TABLE IF NOT EXISTS item_ingredient_substitutions(
     item_id INT NOT NULL REFERENCES items(id),
-    ingredient_id INT NOT NULL REFERENCES ingredients(id),
+    original_ingredient_id INT NOT NULL REFERENCES ingredients(id),
+    substitute_ingredient_id INT NOT NULL REFERENCES ingredients(id),
     price_delta INT NOT NULL,
-    PRIMARY KEY (item_id, ingredient_id)
+    PRIMARY KEY (item_id, original_ingredient_id, substitute_ingredient_id)
 );
 -- Combos made by corporate
 CREATE TABLE IF NOT EXISTS combos(

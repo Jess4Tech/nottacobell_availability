@@ -76,3 +76,25 @@ WHERE id = $1;
 -- name: DeleteItemStep :exec
 DELETE FROM item_steps
 WHERE id = $1;
+-- name: GetItemSubstitutions :many
+SELECT
+    sub.original_ingredient_id,
+    orig.name AS original_ingredient_name,
+    sub.substitute_ingredient_id,
+    subst.name AS substitute_ingredient_name,
+    sub.price_delta
+FROM item_ingredient_substitutions sub
+    JOIN ingredients orig ON sub.original_ingredient_id = orig.id
+    JOIN ingredients subst ON sub.substitute_ingredient_id = subst.id
+WHERE sub.item_id = $1
+ORDER BY orig.name, subst.name;
+-- name: AddItemSubstitution :exec
+INSERT INTO item_ingredient_substitutions (item_id, original_ingredient_id, substitute_ingredient_id, price_delta)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (item_id, original_ingredient_id, substitute_ingredient_id)
+DO UPDATE SET price_delta = EXCLUDED.price_delta;
+-- name: DeleteItemSubstitution :exec
+DELETE FROM item_ingredient_substitutions
+WHERE item_id = $1
+    AND original_ingredient_id = $2
+    AND substitute_ingredient_id = $3;

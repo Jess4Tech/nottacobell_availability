@@ -13,8 +13,8 @@ import (
 )
 
 func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logger) []web.Route {
-	fetchFilteredIngredients := func(r *http.Request) ([]repository.GetIngredientsRow, error) {
-		allIngs, err := queries.GetIngredients(r.Context())
+	fetchFilteredIngredients := func(r *http.Request, q *repository.Queries) ([]repository.GetIngredientsRow, error) {
+		allIngs, err := q.GetIngredients(r.Context())
 		if err != nil {
 			return nil, err
 		}
@@ -53,17 +53,33 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 	}
 
 	getIngredientsPage := func(w http.ResponseWriter, r *http.Request) {
-		tags, err := queries.GetTags(r.Context())
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		tags, err := qtx.GetTags(r.Context())
 		if err != nil {
 			logger.Error("Failed to get tags", zap.Error(err))
 			http.Error(w, "Failed to get tags", http.StatusInternalServerError)
 			return
 		}
 
-		ings, err := fetchFilteredIngredients(r)
+		ings, err := fetchFilteredIngredients(r, qtx)
 		if err != nil {
 			logger.Error("Failed to filter ingredients", zap.Error(err))
 			http.Error(w, "Failed to filter ingredients", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -71,17 +87,33 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 	}
 
 	getIngredientsList := func(w http.ResponseWriter, r *http.Request) {
-		tags, err := queries.GetTags(r.Context())
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		tags, err := qtx.GetTags(r.Context())
 		if err != nil {
 			logger.Error("Failed to get tags", zap.Error(err))
 			http.Error(w, "Failed to get tags", http.StatusInternalServerError)
 			return
 		}
 
-		ings, err := fetchFilteredIngredients(r)
+		ings, err := fetchFilteredIngredients(r, qtx)
 		if err != nil {
 			logger.Error("Failed to filter ingredients", zap.Error(err))
 			http.Error(w, "Failed to filter ingredients", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -129,23 +161,23 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 			}
 		}
 
-		if err = tx.Commit(); err != nil {
-			logger.Error("Failed to commit transaction", zap.Error(err))
-			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
-			return
-		}
-
-		newIng, err := queries.GetIngredient(r.Context(), newID)
+		newIng, err := qtx.GetIngredient(r.Context(), newID)
 		if err != nil {
 			logger.Error("Failed to get ingredient", zap.Error(err))
 			http.Error(w, "Failed to get ingredient", http.StatusInternalServerError)
 			return
 		}
 
-		allTags, err := queries.GetTags(r.Context())
+		allTags, err := qtx.GetTags(r.Context())
 		if err != nil {
 			logger.Error("Failed to get tags", zap.Error(err))
 			http.Error(w, "Failed to get tags", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -159,17 +191,33 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 			return
 		}
 
-		ing, err := queries.GetIngredient(r.Context(), int32(id))
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		ing, err := qtx.GetIngredient(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get ingredients", zap.Error(err))
 			http.Error(w, "Failed to get ingredients", http.StatusInternalServerError)
 			return
 		}
 
-		allTags, err := queries.GetTags(r.Context())
+		allTags, err := qtx.GetTags(r.Context())
 		if err != nil {
 			logger.Error("Failed to get tags", zap.Error(err))
 			http.Error(w, "Failed to get tags", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -183,17 +231,33 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 			return
 		}
 
-		ing, err := queries.GetIngredient(r.Context(), int32(id))
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		ing, err := qtx.GetIngredient(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get ingredients", zap.Error(err))
 			http.Error(w, "Failed to get ingredients", http.StatusInternalServerError)
 			return
 		}
 
-		allTags, err := queries.GetTags(r.Context())
+		allTags, err := qtx.GetTags(r.Context())
 		if err != nil {
 			logger.Error("Failed to get tags", zap.Error(err))
 			http.Error(w, "Failed to get tags", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -256,23 +320,23 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 			}
 		}
 
-		if err = tx.Commit(); err != nil {
-			logger.Error("Failed to commit transaction", zap.Error(err))
-			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
-			return
-		}
-
-		updatedIng, err := queries.GetIngredient(r.Context(), int32(id))
+		updatedIng, err := qtx.GetIngredient(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get ingredients", zap.Error(err))
 			http.Error(w, "Failed to get ingredients", http.StatusInternalServerError)
 			return
 		}
 
-		allTags, err := queries.GetTags(r.Context())
+		allTags, err := qtx.GetTags(r.Context())
 		if err != nil {
 			logger.Error("Failed to get tags", zap.Error(err))
 			http.Error(w, "Failed to get tags", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -303,7 +367,7 @@ func NewIngredientHandlers(db *sql.DB, queries *repository.Queries, logger *zap.
 			return
 		}
 
-		err = queries.DeleteIngredient(r.Context(), int32(id))
+		err = qtx.DeleteIngredient(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to delete ingredient", zap.Error(err))
 			http.Error(w, "Failed to delete ingredient", http.StatusInternalServerError)

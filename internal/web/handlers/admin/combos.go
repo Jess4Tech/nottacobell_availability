@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"database/sql"
 	"net/http"
 	"strconv"
 
@@ -10,7 +11,7 @@ import (
 	"jessnuko.dev/nottacobell/availability/internal/web/views/admin"
 )
 
-func NewComboHandlers(queries *repository.Queries, logger *zap.Logger) []web.Route {
+func NewComboHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logger) []web.Route {
 	getPage := func(w http.ResponseWriter, r *http.Request) {
 		combos, err := queries.GetCombos(r.Context())
 		if err != nil {
@@ -80,7 +81,18 @@ func NewComboHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 			http.Error(w, "Invalid price", http.StatusBadRequest)
 			return
 		}
-		if err := queries.UpdateCombo(r.Context(), repository.UpdateComboParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		if err := qtx.UpdateCombo(r.Context(), repository.UpdateComboParams{
 			ID:    int32(id),
 			Name:  r.FormValue("name"),
 			Price: price,
@@ -89,11 +101,18 @@ func NewComboHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 			http.Error(w, "Failed to update", http.StatusInternalServerError)
 			return
 		}
-		c, err := queries.GetCombo(r.Context(), int32(id))
+		c, err := qtx.GetCombo(r.Context(), int32(id))
 		if err != nil {
 			http.Error(w, "Not found", http.StatusNotFound)
 			return
 		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
 		admin.ComboRow(c).Render(r.Context(), w)
 	}
 
@@ -117,18 +136,36 @@ func NewComboHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 			http.Error(w, "Invalid ID", http.StatusBadRequest)
 			return
 		}
-		items, err := queries.GetComboItemsAdmin(r.Context(), int32(id))
+
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		items, err := qtx.GetComboItemsAdmin(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get combo items", zap.Error(err))
 			http.Error(w, "Failed to get combo items", http.StatusInternalServerError)
 			return
 		}
-		allItems, err := queries.GetItems(r.Context())
+		allItems, err := qtx.GetItems(r.Context())
 		if err != nil {
 			logger.Error("Failed to get items", zap.Error(err))
 			http.Error(w, "Failed to get items", http.StatusInternalServerError)
 			return
 		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
 		admin.ComboItems(int32(id), items, allItems).Render(r.Context(), w)
 	}
 
@@ -148,7 +185,18 @@ func NewComboHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 		if err != nil || qty < 1 {
 			qty = 1
 		}
-		if err := queries.AddComboItem(r.Context(), repository.AddComboItemParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		if err := qtx.AddComboItem(r.Context(), repository.AddComboItemParams{
 			ComboID:  int32(id),
 			ItemID:   int32(itemID),
 			Quantity: int32(qty),
@@ -158,11 +206,18 @@ func NewComboHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 			return
 		}
 		// Re-fetch and return just this row
-		allComboItems, err := queries.GetComboItemsAdmin(r.Context(), int32(id))
+		allComboItems, err := qtx.GetComboItemsAdmin(r.Context(), int32(id))
 		if err != nil {
 			http.Error(w, "Failed to get combo items", http.StatusInternalServerError)
 			return
 		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
 		for _, ci := range allComboItems {
 			if ci.ItemID == int32(itemID) {
 				admin.ComboItemRow(int32(id), ci).Render(r.Context(), w)

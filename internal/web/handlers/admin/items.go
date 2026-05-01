@@ -11,7 +11,7 @@ import (
 	"jessnuko.dev/nottacobell/availability/internal/web/views/admin"
 )
 
-func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Route {
+func NewItemHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logger) []web.Route {
 	getItemsPage := func(w http.ResponseWriter, r *http.Request) {
 		items, err := queries.GetItems(r.Context())
 		if err != nil {
@@ -104,7 +104,17 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			price = sql.NullInt64{Int64: v, Valid: true}
 		}
 
-		err = queries.UpdateItem(r.Context(), repository.UpdateItemParams{
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		err = qtx.UpdateItem(r.Context(), repository.UpdateItemParams{
 			ID:     int32(id),
 			Name:   r.FormValue("name"),
 			Active: r.FormValue("active") == "true",
@@ -116,10 +126,16 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			return
 		}
 
-		item, err := queries.GetItem(r.Context(), int32(id))
+		item, err := qtx.GetItem(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get item", zap.Error(err))
 			http.Error(w, "Failed to get item", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 
@@ -149,33 +165,48 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			return
 		}
 
-		steps, err := queries.GetItemSteps(r.Context(), int32(id))
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		steps, err := qtx.GetItemSteps(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get item steps", zap.Error(err))
 			http.Error(w, "Failed to get steps", http.StatusInternalServerError)
 			return
 		}
 
-		ings, err := queries.GetIngredients(r.Context())
+		ings, err := qtx.GetIngredients(r.Context())
 		if err != nil {
 			logger.Error("Failed to get ingredients", zap.Error(err))
 			http.Error(w, "Failed to get ingredients", http.StatusInternalServerError)
 			return
 		}
 
-		utensils, err := queries.GetUtensils(r.Context())
+		utensils, err := qtx.GetUtensils(r.Context())
 		if err != nil {
 			logger.Error("Failed to get utensils", zap.Error(err))
 			http.Error(w, "Failed to get utensils", http.StatusInternalServerError)
 			return
 		}
 
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
 		admin.ItemSteps(int32(id), steps, ings, utensils).Render(r.Context(), w)
 	}
 
-	// helper: insert step then return the new row as HTML
-	renderNewStep := func(w http.ResponseWriter, r *http.Request, itemID int32, newID int32) {
-		steps, err := queries.GetItemSteps(r.Context(), itemID)
+	renderNewStep := func(w http.ResponseWriter, r *http.Request, qtx *repository.Queries, itemID int32, newID int32) {
+		steps, err := qtx.GetItemSteps(r.Context(), itemID)
 		if err != nil {
 			logger.Error("Failed to get steps", zap.Error(err))
 			http.Error(w, "Failed to get steps", http.StatusInternalServerError)
@@ -213,7 +244,18 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 				utensilID = sql.NullInt32{Int32: int32(v), Valid: true}
 			}
 		}
-		row, err := queries.AddItemIngredientStep(r.Context(), repository.AddItemIngredientStepParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		row, err := qtx.AddItemIngredientStep(r.Context(), repository.AddItemIngredientStepParams{
 			ItemID:       int32(id),
 			IngredientID: sql.NullInt32{Int32: int32(ingID), Valid: true},
 			Quantity:     qty,
@@ -224,7 +266,14 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			http.Error(w, "Failed to add step", http.StatusInternalServerError)
 			return
 		}
-		renderNewStep(w, r, int32(id), row.ID)
+
+		renderNewStep(w, r, qtx, int32(id), row.ID)
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	addUtensilStep := func(w http.ResponseWriter, r *http.Request) {
@@ -239,7 +288,18 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			http.Error(w, "Invalid utensil", http.StatusBadRequest)
 			return
 		}
-		row, err := queries.AddItemUtensilStep(r.Context(), repository.AddItemUtensilStepParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		row, err := qtx.AddItemUtensilStep(r.Context(), repository.AddItemUtensilStepParams{
 			ItemID:    int32(id),
 			UtensilID: sql.NullInt32{Int32: int32(uID), Valid: true},
 		})
@@ -248,7 +308,14 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			http.Error(w, "Failed to add step", http.StatusInternalServerError)
 			return
 		}
-		renderNewStep(w, r, int32(id), row.ID)
+
+		renderNewStep(w, r, qtx, int32(id), row.ID)
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	addActionStep := func(w http.ResponseWriter, r *http.Request) {
@@ -263,7 +330,18 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			http.Error(w, "Action name required", http.StatusBadRequest)
 			return
 		}
-		row, err := queries.AddItemActionStep(r.Context(), repository.AddItemActionStepParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		row, err := qtx.AddItemActionStep(r.Context(), repository.AddItemActionStepParams{
 			ItemID:     int32(id),
 			ActionName: sql.NullString{String: action, Valid: true},
 		})
@@ -272,7 +350,14 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 			http.Error(w, "Failed to add step", http.StatusInternalServerError)
 			return
 		}
-		renderNewStep(w, r, int32(id), row.ID)
+
+		renderNewStep(w, r, qtx, int32(id), row.ID)
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	deleteItemStep := func(w http.ResponseWriter, r *http.Request) {
@@ -289,6 +374,139 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 		w.WriteHeader(http.StatusOK)
 	}
 
+	getItemSubstitutions := func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
+
+		tx, err := db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		subs, err := qtx.GetItemSubstitutions(r.Context(), int32(id))
+		if err != nil {
+			logger.Error("Failed to get item substitutions", zap.Error(err))
+			http.Error(w, "Failed to get substitutions", http.StatusInternalServerError)
+			return
+		}
+
+		ings, err := qtx.GetIngredients(r.Context())
+		if err != nil {
+			logger.Error("Failed to get ingredients", zap.Error(err))
+			http.Error(w, "Failed to get ingredients", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
+		admin.ItemSubstitutions(int32(id), subs, ings).Render(r.Context(), w)
+	}
+
+	addItemSubstitution := func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
+		r.ParseForm()
+		origID, err := strconv.Atoi(r.FormValue("original_ingredient_id"))
+		if err != nil {
+			http.Error(w, "Invalid original ingredient", http.StatusBadRequest)
+			return
+		}
+		subID, err := strconv.Atoi(r.FormValue("substitute_ingredient_id"))
+		if err != nil {
+			http.Error(w, "Invalid substitute ingredient", http.StatusBadRequest)
+			return
+		}
+		delta, err := strconv.Atoi(r.FormValue("price_delta"))
+		if err != nil {
+			http.Error(w, "Invalid price delta", http.StatusBadRequest)
+			return
+		}
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		if err := qtx.AddItemSubstitution(r.Context(), repository.AddItemSubstitutionParams{
+			ItemID:                 int32(id),
+			OriginalIngredientID:   int32(origID),
+			SubstituteIngredientID: int32(subID),
+			PriceDelta:             int32(delta),
+		}); err != nil {
+			logger.Error("Failed to add item substitution", zap.Error(err))
+			http.Error(w, "Failed to add substitution", http.StatusInternalServerError)
+			return
+		}
+
+		// Re-fetch and return the new row
+		allSubs, err := qtx.GetItemSubstitutions(r.Context(), int32(id))
+		if err != nil {
+			http.Error(w, "Failed to get substitutions", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
+		for _, s := range allSubs {
+			if s.OriginalIngredientID == int32(origID) && s.SubstituteIngredientID == int32(subID) {
+				admin.ItemSubstitutionRow(int32(id), s).Render(r.Context(), w)
+				return
+			}
+		}
+	}
+
+	deleteItemSubstitution := func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid ID", http.StatusBadRequest)
+			return
+		}
+		origID, err := strconv.Atoi(r.PathValue("orig_id"))
+		if err != nil {
+			http.Error(w, "Invalid original ingredient ID", http.StatusBadRequest)
+			return
+		}
+		subID, err := strconv.Atoi(r.PathValue("sub_id"))
+		if err != nil {
+			http.Error(w, "Invalid substitute ingredient ID", http.StatusBadRequest)
+			return
+		}
+		if err := queries.DeleteItemSubstitution(r.Context(), repository.DeleteItemSubstitutionParams{
+			ItemID:                 int32(id),
+			OriginalIngredientID:   int32(origID),
+			SubstituteIngredientID: int32(subID),
+		}); err != nil {
+			logger.Error("Failed to delete item substitution", zap.Error(err))
+			http.Error(w, "Failed to remove substitution", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}
+
 	return []web.Route{
 		web.NewRoute("GET /admin/items", getItemsPage),
 		web.NewRoute("POST /admin/items", createItem),
@@ -298,6 +516,9 @@ func NewItemHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rout
 		web.NewRoute("POST /admin/items/{id}/steps/utensil", addUtensilStep),
 		web.NewRoute("POST /admin/items/{id}/steps/action", addActionStep),
 		web.NewRoute("DELETE /admin/items/steps/{step_id}", deleteItemStep),
+		web.NewRoute("GET /admin/items/{id}/substitutions", getItemSubstitutions),
+		web.NewRoute("POST /admin/items/{id}/substitutions", addItemSubstitution),
+		web.NewRoute("DELETE /admin/items/{id}/substitutions/{orig_id}/{sub_id}", deleteItemSubstitution),
 		web.NewRoute("GET /admin/items/{id}", getItemRow),
 		web.NewRoute("PUT /admin/items/{id}", updateItem),
 		web.NewRoute("DELETE /admin/items/{id}", deleteItem),

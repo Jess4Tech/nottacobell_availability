@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"database/sql"
 	"net/http"
 	"strconv"
 
@@ -10,7 +11,7 @@ import (
 	"jessnuko.dev/nottacobell/availability/internal/web/views/admin"
 )
 
-func NewUtensilHandlers(queries *repository.Queries, logger *zap.Logger) []web.Route {
+func NewUtensilHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logger) []web.Route {
 	getPage := func(w http.ResponseWriter, r *http.Request) {
 		utensils, err := queries.GetUtensils(r.Context())
 		if err != nil {
@@ -70,7 +71,18 @@ func NewUtensilHandlers(queries *repository.Queries, logger *zap.Logger) []web.R
 			return
 		}
 		r.ParseForm()
-		if err := queries.UpdateUtensil(r.Context(), repository.UpdateUtensilParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		if err := qtx.UpdateUtensil(r.Context(), repository.UpdateUtensilParams{
 			ID:     int32(id),
 			Name:   r.FormValue("name"),
 			Active: r.FormValue("active") == "true",
@@ -79,11 +91,18 @@ func NewUtensilHandlers(queries *repository.Queries, logger *zap.Logger) []web.R
 			http.Error(w, "Failed to update", http.StatusInternalServerError)
 			return
 		}
-		u, err := queries.GetUtensil(r.Context(), int32(id))
+		u, err := qtx.GetUtensil(r.Context(), int32(id))
 		if err != nil {
 			http.Error(w, "Not found", http.StatusNotFound)
 			return
 		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
+			return
+		}
+
 		admin.UtensilRow(u).Render(r.Context(), w)
 	}
 

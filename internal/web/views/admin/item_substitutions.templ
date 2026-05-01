@@ -1,0 +1,88 @@
+package admin
+
+import (
+	"fmt"
+	"jessnuko.dev/nottacobell/availability/internal/repository"
+)
+
+templ ItemSubstitutions(itemID int32, subs []repository.GetItemSubstitutionsRow, allIngredients []repository.GetIngredientsRow) {
+	<div class="border border-gray-200 rounded-lg overflow-hidden mt-3">
+		<div class="bg-gray-50 px-3 py-2">
+			<span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Ingredient Substitutions</span>
+		</div>
+
+		<div class="divide-y divide-gray-100" id={ fmt.Sprintf("item-%d-subs", itemID) }>
+			if len(subs) == 0 {
+				<div class="px-3 py-3 text-sm text-gray-400 italic">No substitutions available</div>
+			}
+			for _, sub := range subs {
+				@ItemSubstitutionRow(itemID, sub)
+			}
+		</div>
+
+		<form
+			hx-post={ string(templ.URL(fmt.Sprintf("/admin/items/%d/substitutions", itemID))) }
+			hx-target={ fmt.Sprintf("#item-%d-subs", itemID) }
+			hx-swap="beforeend"
+			hx-on::after-request="this.reset()"
+			class="grid grid-cols-[1fr_1fr_6rem_auto] gap-2 items-center px-3 py-2 bg-gray-50 border-t border-gray-200"
+		>
+			<select name="original_ingredient_id" class="px-2 py-1 border border-gray-300 rounded text-sm" required>
+				<option value="">— original —</option>
+				for _, ing := range allIngredients {
+					<option value={ fmt.Sprint(ing.ID) }>{ ing.Name }</option>
+				}
+			</select>
+			<select name="substitute_ingredient_id" class="px-2 py-1 border border-gray-300 rounded text-sm" required>
+				<option value="">— substitute —</option>
+				for _, ing := range allIngredients {
+					<option value={ fmt.Sprint(ing.ID) }>{ ing.Name }</option>
+				}
+			</select>
+			<input
+				type="number"
+				name="price_delta"
+				placeholder="± cents"
+				step="1"
+				class="px-2 py-1 border border-gray-300 rounded text-sm"
+				required
+			/>
+			<button type="submit" class="bg-purple-600 text-white px-3 py-1 rounded text-sm hover:bg-purple-700 font-medium whitespace-nowrap">Add</button>
+		</form>
+	</div>
+}
+
+templ ItemSubstitutionRow(itemID int32, sub repository.GetItemSubstitutionsRow) {
+	<div
+		class="flex items-center justify-between px-3 py-2"
+		id={ fmt.Sprintf("item-%d-sub-%d-%d", itemID, sub.OriginalIngredientID, sub.SubstituteIngredientID) }
+	>
+		<div class="flex items-center gap-2 text-sm">
+			<span class="font-medium text-gray-800">{ sub.OriginalIngredientName }</span>
+			<span class="text-gray-400">→</span>
+			<span class="font-medium text-purple-700">{ sub.SubstituteIngredientName }</span>
+			<span class={ "text-xs px-2 py-0.5 rounded", templ.KV("bg-green-100 text-green-700", sub.PriceDelta < 0), templ.KV("bg-red-100 text-red-700", sub.PriceDelta > 0), templ.KV("bg-gray-100 text-gray-500", sub.PriceDelta == 0) }>
+				{ formatPriceDelta(sub.PriceDelta) }
+			</span>
+		</div>
+		<button
+			hx-delete={ string(templ.URL(fmt.Sprintf("/admin/items/%d/substitutions/%d/%d", itemID, sub.OriginalIngredientID, sub.SubstituteIngredientID))) }
+			hx-target={ fmt.Sprintf("#item-%d-sub-%d-%d", itemID, sub.OriginalIngredientID, sub.SubstituteIngredientID) }
+			hx-swap="outerHTML"
+			hx-confirm="Remove this substitution?"
+			class="text-red-500 hover:bg-red-50 px-2 py-0.5 rounded text-xs font-medium"
+		>
+			Remove
+		</button>
+	</div>
+}
+
+func formatPriceDelta(delta int32) string {
+	if delta == 0 {
+		return "no change"
+	}
+	if delta > 0 {
+		return fmt.Sprintf("+$%.2f", float64(delta)/100)
+	}
+	return fmt.Sprintf("-$%.2f", float64(-delta)/100)
+}

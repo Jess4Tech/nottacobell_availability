@@ -73,6 +73,30 @@ func (q *Queries) AddItemIngredientStep(ctx context.Context, arg AddItemIngredie
 	return i, err
 }
 
+const addItemSubstitution = `-- name: AddItemSubstitution :exec
+INSERT INTO item_ingredient_substitutions (item_id, original_ingredient_id, substitute_ingredient_id, price_delta)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (item_id, original_ingredient_id, substitute_ingredient_id)
+DO UPDATE SET price_delta = EXCLUDED.price_delta
+`
+
+type AddItemSubstitutionParams struct {
+	ItemID                 int32 `json:"item_id"`
+	OriginalIngredientID   int32 `json:"original_ingredient_id"`
+	SubstituteIngredientID int32 `json:"substitute_ingredient_id"`
+	PriceDelta             int32 `json:"price_delta"`
+}
+
+func (q *Queries) AddItemSubstitution(ctx context.Context, arg AddItemSubstitutionParams) error {
+	_, err := q.db.ExecContext(ctx, addItemSubstitution,
+		arg.ItemID,
+		arg.OriginalIngredientID,
+		arg.SubstituteIngredientID,
+		arg.PriceDelta,
+	)
+	return err
+}
+
 const addItemUtensilStep = `-- name: AddItemUtensilStep :one
 INSERT INTO item_steps (item_id, step_order, utensil_id)
 VALUES (
@@ -147,6 +171,24 @@ func (q *Queries) DeleteItemStep(ctx context.Context, id int32) error {
 	return err
 }
 
+const deleteItemSubstitution = `-- name: DeleteItemSubstitution :exec
+DELETE FROM item_ingredient_substitutions
+WHERE item_id = $1
+    AND original_ingredient_id = $2
+    AND substitute_ingredient_id = $3
+`
+
+type DeleteItemSubstitutionParams struct {
+	ItemID                 int32 `json:"item_id"`
+	OriginalIngredientID   int32 `json:"original_ingredient_id"`
+	SubstituteIngredientID int32 `json:"substitute_ingredient_id"`
+}
+
+func (q *Queries) DeleteItemSubstitution(ctx context.Context, arg DeleteItemSubstitutionParams) error {
+	_, err := q.db.ExecContext(ctx, deleteItemSubstitution, arg.ItemID, arg.OriginalIngredientID, arg.SubstituteIngredientID)
+	return err
+}
+
 const getItem = `-- name: GetItem :one
 SELECT id,
     name,
@@ -214,6 +256,57 @@ func (q *Queries) GetItemSteps(ctx context.Context, itemID int32) ([]GetItemStep
 			&i.IngredientName,
 			&i.UtensilID,
 			&i.UtensilName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getItemSubstitutions = `-- name: GetItemSubstitutions :many
+SELECT
+    sub.original_ingredient_id,
+    orig.name AS original_ingredient_name,
+    sub.substitute_ingredient_id,
+    subst.name AS substitute_ingredient_name,
+    sub.price_delta
+FROM item_ingredient_substitutions sub
+    JOIN ingredients orig ON sub.original_ingredient_id = orig.id
+    JOIN ingredients subst ON sub.substitute_ingredient_id = subst.id
+WHERE sub.item_id = $1
+ORDER BY orig.name, subst.name
+`
+
+type GetItemSubstitutionsRow struct {
+	OriginalIngredientID     int32  `json:"original_ingredient_id"`
+	OriginalIngredientName   string `json:"original_ingredient_name"`
+	SubstituteIngredientID   int32  `json:"substitute_ingredient_id"`
+	SubstituteIngredientName string `json:"substitute_ingredient_name"`
+	PriceDelta               int32  `json:"price_delta"`
+}
+
+func (q *Queries) GetItemSubstitutions(ctx context.Context, itemID int32) ([]GetItemSubstitutionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getItemSubstitutions, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetItemSubstitutionsRow
+	for rows.Next() {
+		var i GetItemSubstitutionsRow
+		if err := rows.Scan(
+			&i.OriginalIngredientID,
+			&i.OriginalIngredientName,
+			&i.SubstituteIngredientID,
+			&i.SubstituteIngredientName,
+			&i.PriceDelta,
 		); err != nil {
 			return nil, err
 		}

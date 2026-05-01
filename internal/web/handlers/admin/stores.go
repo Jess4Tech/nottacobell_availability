@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"database/sql"
 	"net/http"
 	"strconv"
 
@@ -10,7 +11,7 @@ import (
 	"jessnuko.dev/nottacobell/availability/internal/web/views/admin"
 )
 
-func NewStoreHandlers(queries *repository.Queries, logger *zap.Logger) []web.Route {
+func NewStoreHandlers(db *sql.DB, queries *repository.Queries, logger *zap.Logger) []web.Route {
 	getStoresPage := func(w http.ResponseWriter, r *http.Request) {
 		stores, err := queries.GetStores(r.Context())
 		if err != nil {
@@ -74,7 +75,18 @@ func NewStoreHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 		}
 
 		r.ParseForm()
-		err = queries.UpdateStore(r.Context(), repository.UpdateStoreParams{
+
+		tx, err := db.BeginTx(r.Context(), nil)
+		if err != nil {
+			logger.Error("Failed to start transaction", zap.Error(err))
+			http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback()
+
+		qtx := queries.WithTx(tx)
+
+		err = qtx.UpdateStore(r.Context(), repository.UpdateStoreParams{
 			ID:      int32(id),
 			Address: r.FormValue("address"),
 		})
@@ -84,10 +96,16 @@ func NewStoreHandlers(queries *repository.Queries, logger *zap.Logger) []web.Rou
 			return
 		}
 
-		store, err := queries.GetStore(r.Context(), int32(id))
+		store, err := qtx.GetStore(r.Context(), int32(id))
 		if err != nil {
 			logger.Error("Failed to get store", zap.Error(err))
 			http.Error(w, "Failed to get store", http.StatusInternalServerError)
+			return
+		}
+
+		if err = tx.Commit(); err != nil {
+			logger.Error("Failed to commit transaction", zap.Error(err))
+			http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
 			return
 		}
 

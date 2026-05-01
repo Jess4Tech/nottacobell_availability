@@ -100,16 +100,19 @@ func (q *Queries) GetActiveStoreItems(ctx context.Context, storeID int32) ([]Get
 }
 
 const getAvailableIngredientSubstitutions = `-- name: GetAvailableIngredientSubstitutions :many
-SELECT sub.ingredient_id,
-    i.name AS ingredient_name,
+SELECT sub.original_ingredient_id,
+    orig.name AS original_ingredient_name,
+    sub.substitute_ingredient_id,
+    subst.name AS substitute_ingredient_name,
     sub.price_delta
 FROM item_ingredient_substitutions sub
-    JOIN ingredients i ON sub.ingredient_id = i.id
-    JOIN store_ingredients si ON i.id = si.ingredient_id
+    JOIN ingredients orig ON sub.original_ingredient_id = orig.id
+    JOIN ingredients subst ON sub.substitute_ingredient_id = subst.id
+    JOIN store_ingredients si ON subst.id = si.ingredient_id
 WHERE sub.item_id = $1
     AND si.store_id = $2
     AND si.active = true
-    AND i.active = true
+    AND subst.active = true
 `
 
 type GetAvailableIngredientSubstitutionsParams struct {
@@ -118,9 +121,11 @@ type GetAvailableIngredientSubstitutionsParams struct {
 }
 
 type GetAvailableIngredientSubstitutionsRow struct {
-	IngredientID   int32  `json:"ingredient_id"`
-	IngredientName string `json:"ingredient_name"`
-	PriceDelta     int32  `json:"price_delta"`
+	OriginalIngredientID     int32  `json:"original_ingredient_id"`
+	OriginalIngredientName   string `json:"original_ingredient_name"`
+	SubstituteIngredientID   int32  `json:"substitute_ingredient_id"`
+	SubstituteIngredientName string `json:"substitute_ingredient_name"`
+	PriceDelta               int32  `json:"price_delta"`
 }
 
 func (q *Queries) GetAvailableIngredientSubstitutions(ctx context.Context, arg GetAvailableIngredientSubstitutionsParams) ([]GetAvailableIngredientSubstitutionsRow, error) {
@@ -132,7 +137,13 @@ func (q *Queries) GetAvailableIngredientSubstitutions(ctx context.Context, arg G
 	var items []GetAvailableIngredientSubstitutionsRow
 	for rows.Next() {
 		var i GetAvailableIngredientSubstitutionsRow
-		if err := rows.Scan(&i.IngredientID, &i.IngredientName, &i.PriceDelta); err != nil {
+		if err := rows.Scan(
+			&i.OriginalIngredientID,
+			&i.OriginalIngredientName,
+			&i.SubstituteIngredientID,
+			&i.SubstituteIngredientName,
+			&i.PriceDelta,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

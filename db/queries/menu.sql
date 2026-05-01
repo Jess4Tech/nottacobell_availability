@@ -24,16 +24,19 @@ FROM item_steps s
 WHERE s.item_id = $1
 ORDER BY s.step_order ASC;
 -- name: GetAvailableIngredientSubstitutions :many
-SELECT sub.ingredient_id,
-    i.name AS ingredient_name,
+SELECT sub.original_ingredient_id,
+    orig.name AS original_ingredient_name,
+    sub.substitute_ingredient_id,
+    subst.name AS substitute_ingredient_name,
     sub.price_delta
 FROM item_ingredient_substitutions sub
-    JOIN ingredients i ON sub.ingredient_id = i.id
-    JOIN store_ingredients si ON i.id = si.ingredient_id
+    JOIN ingredients orig ON sub.original_ingredient_id = orig.id
+    JOIN ingredients subst ON sub.substitute_ingredient_id = subst.id
+    JOIN store_ingredients si ON subst.id = si.ingredient_id
 WHERE sub.item_id = $1
     AND si.store_id = $2
     AND si.active = true
-    AND i.active = true;
+    AND subst.active = true;
 -- name: GetComboItems :many
 SELECT ci.item_id,
     i.name,
