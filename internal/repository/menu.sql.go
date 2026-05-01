@@ -99,6 +99,44 @@ func (q *Queries) GetActiveStoreItems(ctx context.Context, storeID int32) ([]Get
 	return items, nil
 }
 
+const getAllActiveItems = `-- name: GetAllActiveItems :many
+SELECT i.id,
+    i.name,
+    i.price
+FROM items i
+WHERE i.active = true
+ORDER BY i.name ASC
+`
+
+type GetAllActiveItemsRow struct {
+	ID    int32         `json:"id"`
+	Name  string        `json:"name"`
+	Price sql.NullInt64 `json:"price"`
+}
+
+func (q *Queries) GetAllActiveItems(ctx context.Context) ([]GetAllActiveItemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getAllActiveItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetAllActiveItemsRow
+	for rows.Next() {
+		var i GetAllActiveItemsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Price); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAvailableIngredientSubstitutions = `-- name: GetAvailableIngredientSubstitutions :many
 SELECT sub.original_ingredient_id,
     orig.name AS original_ingredient_name,
